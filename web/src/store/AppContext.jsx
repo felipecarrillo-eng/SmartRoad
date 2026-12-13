@@ -25,6 +25,8 @@ export function AppProvider({ children }) {
   const [theme, setTheme] = useState(() => localStorage.getItem('srs_theme') || 'dark');
   const modalShownRef = useRef(false);
   const esRef = useRef(null);
+  const configRef = useRef(config);
+  configRef.current = config;
 
   useEffect(() => {
     primeAudio();
@@ -112,12 +114,14 @@ export function AppProvider({ children }) {
       modalShownRef.current = true;
       setCriticalAlert(alert);
       playAlarm();
-      pushToast(`Alerta crítica en ${alert.vehiculo_codigo}`, 'critical');
+      if (configRef.current?.alerta_visual) {
+        pushToast(`Alerta crítica en ${alert.vehiculo_codigo}`, 'critical');
+      }
     });
     es.addEventListener('event', (e) => {
       const { event } = JSON.parse(e.data);
       setLatestEvents((prev) => [event, ...prev].slice(0, 40));
-      if (event.riesgo === 'CRITICO' || event.riesgo === 'MEDIO') {
+      if ((event.riesgo === 'CRITICO' && configRef.current?.alerta_visual) || event.riesgo === 'MEDIO') {
         pushToast(`${EVENT_LABEL(event.tipo)} · ${event.vehiculo_codigo}`, event.riesgo === 'CRITICO' ? 'critical' : 'warning');
       }
     });

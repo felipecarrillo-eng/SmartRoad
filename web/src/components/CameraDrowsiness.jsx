@@ -47,7 +47,7 @@ const LEVEL_DESC = {
 };
 
 export default function CameraDrowsiness() {
-  const { pushToast, user } = useApp();
+  const { pushToast, user, config } = useApp();
   const [phase, setPhase] = useState('idle');
   const [error, setError] = useState(null);
   const [level, setLevel] = useState('NORMAL');
@@ -111,7 +111,9 @@ export default function CameraDrowsiness() {
         ? await api.testDriverDrowsiness(nivel, descripcion)
         : await api.testDrowsiness(nivel, descripcion);
       if (nivel === 'CRITICO' && user?.rol !== 'conductor') {
-        pushToast(res.alert ? `Alerta crítica realtime: ${res.alert.vehiculo_codigo}` : 'Alerta crítica registrada', 'critical');
+        if (config?.alerta_visual) {
+          pushToast(res.alert ? `Alerta crítica realtime: ${res.alert.vehiculo_codigo}` : 'Alerta crítica registrada', 'critical');
+        }
       } else {
         pushToast(user?.rol === 'conductor' ? 'Evento detectado y guardado en Mis eventos' : 'Evento de prueba registrado en historial', 'warning');
       }

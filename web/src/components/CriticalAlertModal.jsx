@@ -14,7 +14,7 @@ export default function CriticalAlertModal({ alert }) {
   const [, setTick] = useState(0);
   const shouldSuggestSafeStop = config?.alerta_visual
     && alert.riesgo === 'CRITICO'
-    && ['MICRO_SUENO', 'SOMNOLENCIA_ALTA'].includes(alert.tipo);
+    && ['MICRO_SUENO', 'SOMNOLENCIA_ALTA', 'FATIGA_PROLONGADA'].includes(alert.tipo);
 
   useEffect(() => {
     const t = setInterval(() => setTick((x) => x + 1), 1000);
@@ -166,7 +166,7 @@ export default function CriticalAlertModal({ alert }) {
 
         {shouldSuggestSafeStop && (
           <div className="mx-6 mb-3 rounded-xl border border-danger/50 bg-danger/10 p-4">
-            <p className="text-sm font-extrabold text-danger-bright">Peligro: microsueño detectado</p>
+            <p className="text-sm font-extrabold text-danger-bright">Peligro: somnolencia crítica detectada</p>
             <p className="mt-1 text-xs leading-relaxed text-text">
               Detente en un lugar autorizado y seguro para descansar. No frenes ni estaciones sobre la vía; las zonas listadas son sugerencias y debes confirmar que sea seguro llegar a ellas.
             </p>
@@ -176,13 +176,13 @@ export default function CriticalAlertModal({ alert }) {
         {(shouldSuggestSafeStop || zones) && (
           <div className="mx-6 mb-2 rounded-xl border border-success/30 bg-success/5 p-4 animate-rise">
             <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-success">
-              <Navigation size={14} /> Zonas seguras cerca del vehículo
+              <Navigation size={14} /> Zonas seguras recomendadas cerca del vehículo
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               {zonesLoading && <p className="text-xs text-muted">Buscando posibles paradas seguras…</p>}
               {zonesError && <p className="text-xs text-danger-bright">{zonesError}</p>}
-              {zones?.length === 0 && !zonesLoading && !zonesError && <p className="text-xs text-muted">No se encontraron zonas cercanas.</p>}
-              {zones?.map((z) => (
+              {zones?.length === 0 && !zonesLoading && !zonesError && <p className="text-xs text-muted">No hay zonas seguras registradas cerca de esta ubicación.</p>}
+              {zones?.map((z, index) => (
                 <button
                   key={z.id}
                   onClick={() => run('ZONA_SEGURA', z.nombre)}
@@ -190,6 +190,7 @@ export default function CriticalAlertModal({ alert }) {
                   className="rounded-lg border border-success/25 bg-surface px-3 py-3 text-left transition-all hover:border-success hover:bg-success/10"
                 >
                   <p className="text-xs font-bold text-text">{z.nombre}</p>
+                  {index === 0 && <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-success">Más cercana · Recomendada</p>}
                   <p className="mt-1 text-[11px] font-semibold text-success tabular">{z.distancia_km} km</p>
                 </button>
               ))}

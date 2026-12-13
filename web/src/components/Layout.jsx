@@ -23,7 +23,7 @@ const TITLES = {
 };
 
 export default function Layout({ children }) {
-  const { criticalAlert, activeAlerts } = useApp();
+  const { criticalAlert, activeAlerts, config } = useApp();
   const location = useLocation();
   const cfg = TITLES[location.pathname] || TITLES['/'];
   const [menuOpen, setMenuOpen] = useState(false);
@@ -50,7 +50,7 @@ export default function Layout({ children }) {
         <main className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6">{children}</main>
       </div>
       <Toasts />
-      {criticalAlert && <CriticalAlertModal alert={criticalAlert} />}
+      {criticalAlert && config?.alerta_visual && <CriticalAlertModal alert={criticalAlert} />}
     </div>
   );
 }
