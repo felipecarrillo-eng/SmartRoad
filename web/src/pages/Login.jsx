@@ -6,8 +6,8 @@ import { ShieldAlert, Eye, EyeOff, AlertCircle, Loader2, Radio } from 'lucide-re
 export default function Login() {
   const { login } = useApp();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('bandreswscanga@hgmail.com');
-  const [password, setPassword] = useState('5304566767');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -58,7 +58,7 @@ export default function Login() {
                 className="field"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="correo del administrador"
+                placeholder="correo@ejemplo.com"
                 autoComplete="username"
                 required
               />
@@ -109,9 +109,6 @@ export default function Login() {
             {busy ? 'Verificando credenciales…' : 'Ingresar al panel'}
           </button>
 
-          <p className="text-center text-[11px] text-faint" style={{ animation: 'rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) 400ms both' }}>
-            Acceso admin · <span className="text-muted">bandreswscanga@hgmail.com</span> / <span className="text-muted">••••••••</span>
-          </p>
         </form>
 
         <p className="mt-5 text-center text-[10px] uppercase tracking-widest text-faint animate-pulse" style={{ animationDuration: '4s', animationDelay: '480ms' }}>
