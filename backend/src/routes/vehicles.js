@@ -6,12 +6,12 @@ module.exports = (store) => {
 
   router.use(requireAuth);
 
-  router.get('/', async (_req, res) => {
+  router.get('/', requireAdmin, async (_req, res) => {
     const vehicles = await store.listVehicles();
     res.json({ vehicles });
   });
 
-  router.get('/:id', async (req, res) => {
+  router.get('/:id', requireAdmin, async (req, res) => {
     const vehicle = await store.getVehicle(req.params.id);
     if (!vehicle) return res.status(404).json({ error: 'Vehículo no encontrado' });
     const telemetry = await store.getTelemetry(vehicle.id);

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import 'register_screen.dart';
@@ -8,16 +9,15 @@ import 'register_screen.dart';
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.onLogin});
 
-  final VoidCallback onLogin;
+  final ValueChanged<User> onLogin;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController _email =
-      TextEditingController(text: 'bandreswscanga@hgmail.com');
-  final TextEditingController _pass = TextEditingController(text: '5304566767');
+  final TextEditingController _email = TextEditingController();
+  final TextEditingController _pass = TextEditingController();
   final ApiClient _api = ApiClient();
   bool _busy = false;
   String? _error;
@@ -31,10 +31,9 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = await _api.login(_email.text.trim(), _pass.text);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('srs_token', data['token'] as String);
-      if (data['user'] is Map) {
-        await prefs.setString('srs_user', jsonEncode(data['user']));
-      }
-      if (mounted) widget.onLogin();
+      final user = User.fromJson(Map<String, dynamic>.from(data['user'] as Map));
+      await prefs.setString('srs_user', jsonEncode(data['user']));
+      if (mounted) widget.onLogin(user);
     } catch (err) {
       if (mounted) setState(() => _error = err.toString());
     } finally {
@@ -152,9 +151,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   ? null
                   : () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => RegisterScreen(onRegistered: () {
+                          builder: (_) => RegisterScreen(onRegistered: (user) {
                             Navigator.of(context).pop();
-                            widget.onLogin();
+                            widget.onLogin(user);
                           }),
                         ),
                       ),
@@ -163,7 +162,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Acceso admin: bandreswscanga@hgmail.com',
+              'Accede con tu cuenta de administrador o conductor',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.faint, fontSize: 11),
             ),

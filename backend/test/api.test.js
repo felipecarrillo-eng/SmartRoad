@@ -112,6 +112,38 @@ test('GET /api/system/logs exige autenticación y rol admin', async () => {
   assert.equal(conConductor.status, 403);
 });
 
+test('Los conductores solo acceden a sus eventos y sus eventos críticos generan alertas', async () => {
+  const login = await request('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'juan@smartroad-demo.com', password: 'Conductor123' }
+  });
+  const driverToken = login.json.token;
+
+  const allEventsForbidden = await request('/api/events', { token: driverToken });
+  assert.equal(allEventsForbidden.status, 403);
+  const vehiclesForbidden = await request('/api/vehicles', { token: driverToken });
+  assert.equal(vehiclesForbidden.status, 403);
+  const alertsForbidden = await request('/api/alerts/active', { token: driverToken });
+  assert.equal(alertsForbidden.status, 403);
+
+  const critical = await request('/api/telemetry/driver-drowsiness-test', {
+    method: 'POST',
+    token: driverToken,
+    body: { nivel: 'CRITICO', descripcion: 'Detección crítica desde la cámara móvil.' }
+  });
+  assert.equal(critical.status, 201);
+  assert.equal(critical.json.event.conductor_id, 1);
+  assert.equal(critical.json.event.vehiculo_codigo, 'TRK-001');
+  assert.equal(critical.json.alert.riesgo, 'CRITICO');
+
+  const ownEvents = await request('/api/drivers/me/events', { token: driverToken });
+  assert.ok(ownEvents.json.events.some((event) => event.id === critical.json.event.id));
+
+  const adminToken = await loginAdmin();
+  const allEvents = await request('/api/events', { token: adminToken });
+  assert.ok(allEvents.json.events.some((event) => event.id === critical.json.event.id));
+});
+
 test('PUT /api/config permite que un conductor autenticado cambie la configuración', async () => {
   const login = await request('/api/auth/login', {
     method: 'POST',

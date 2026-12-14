@@ -11,33 +11,56 @@ module.exports = (store, ctx) => {
     if (!['BAJO', 'MEDIO', 'CRITICO'].includes(nv)) return res.status(400).json({ error: 'nivel debe ser BAJO, MEDIO o CRITICO' });
     const driver = await store.getDriverByUserId(req.user.id);
     if (!driver) return res.status(404).json({ error: 'Perfil de conductor no encontrado' });
+    const vehicle = await store.getVehicleByDriverId(driver.id);
     const event = await store.createEvent({
       conductor_id: driver.id,
+      vehiculo_id: vehicle?.id,
       tipo: { CRITICO: 'SOMNOLENCIA_ALTA', MEDIO: 'MICRO_SUENO', BAJO: 'DISTRACCION' }[nv],
       riesgo: nv,
       canal: 'CAMARA',
+      lat: vehicle?.lat,
+      lng: vehicle?.lng,
+      velocidad: vehicle?.velocidad,
       descripcion: descripcion || `Prueba voluntaria del conductor: nivel ${nv} registrado desde su sesión.`
     });
-    if (ctx?.broadcast) ctx.broadcast('event', { event });
-    res.status(201).json({ ok: true, event });
+    const outcome = nv === 'CRITICO' && vehicle
+      ? await maybeCriticalAlert(store, event, vehicle)
+      : { created: false, alert: null, event };
+    const recovered = !outcome.alert && vehicle
+      ? await maybeRecover(store, event, vehicle)
+      : null;
+    if (ctx?.broadcast) {
+      ctx.broadcast('event', { event: outcome.event });
+      if (outcome.created) ctx.broadcast('alert_critical', { alert: outcome.alert });
+      if (recovered) ctx.broadcast('alert_resolved', { alert: recovered });
+    }
+    res.status(201).json({ ok: true, event: outcome.event, alert: outcome.alert, recovered });
   });
 
   router.post('/driver-sos', requireAuth, async (req, res) => {
     if (req.user.rol !== 'conductor') return res.status(403).json({ error: 'Ruta exclusiva para conductores' });
     const driver = await store.getDriverByUserId(req.user.id);
     if (!driver) return res.status(404).json({ error: 'Perfil de conductor no encontrado' });
+    const vehicle = await store.getVehicleByDriverId(driver.id);
     const event = await store.createEvent({
       conductor_id: driver.id,
+      vehiculo_id: vehicle?.id,
       tipo: 'SOS',
       riesgo: 'CRITICO',
       canal: 'APP_MOVIL',
-      lat: req.body?.lat,
-      lng: req.body?.lng,
-      velocidad: 0,
+      lat: req.body?.lat ?? vehicle?.lat,
+      lng: req.body?.lng ?? vehicle?.lng,
+      velocidad: req.body?.velocidad ?? vehicle?.velocidad ?? 0,
       descripcion: 'SOS manual enviado desde la aplicación móvil del conductor.'
     });
-    if (ctx?.broadcast) ctx.broadcast('event', { event });
-    res.status(201).json({ ok: true, event });
+    const outcome = vehicle
+      ? await maybeCriticalAlert(store, event, vehicle)
+      : { created: false, alert: null, event };
+    if (ctx?.broadcast) {
+      ctx.broadcast('event', { event: outcome.event });
+      if (outcome.created) ctx.broadcast('alert_critical', { alert: outcome.alert });
+    }
+    res.status(201).json({ ok: true, event: outcome.event, alert: outcome.alert });
   });
 
   router.post('/register', async (req, res) => {

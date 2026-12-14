@@ -1,17 +1,24 @@
-# smartroad_sos
+# SmartRoad S.O.S móvil
 
-A new Flutter project.
+Aplicación Flutter para conductores y administradores. El conductor analiza el rostro con la cámara del teléfono y sincroniza los eventos con la API; el administrador consulta la flota, el historial y atiende alertas.
 
-## Getting Started
+## Ejecutar y compilar
 
-This project is a starting point for a Flutter application.
+Desde esta carpeta, configura la URL base pública de la API. Debe ser el origen HTTPS de Railway, sin añadir `/api`:
 
-A few resources to get you started if this is your first Flutter project:
+```powershell
+flutter pub get
+flutter run --dart-define=API_BASE_URL=https://<dominio-publico-de-la-api>
+flutter build apk --release --dart-define=API_BASE_URL=https://<dominio-publico-de-la-api>
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+La URL también puede definirse desde la configuración de lanzamiento de Flutter. Si no se especifica, la app usa el valor local de desarrollo configurado en `lib/services/api.dart`.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Funciones
+
+- Inicio de sesión para administrador y conductor; las pantallas y el acceso al historial dependen del rol.
+- El conductor procesa la cámara frontal en el dispositivo usando ML Kit, registra cambios de riesgo y activa sonido/vibración mientras la app está abierta.
+- El administrador ve vehículos y alertas activas, con actualización periódica y acción para confirmar alertas.
+- Los eventos del conductor y el SOS se asocian con el vehículo asignado cuando existe. La ubicación corresponde al último dato disponible del vehículo.
+
+El monitoreo por cámara y las alarmas requieren que la app permanezca abierta. La operación en segundo plano y las notificaciones push no están incluidas.

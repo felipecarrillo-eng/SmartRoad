@@ -1,10 +1,10 @@
 const express = require('express');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 
 module.exports = (store) => {
   const router = express.Router();
 
-  router.use(requireAuth);
+  router.use(requireAuth, requireAdmin);
 
   router.get('/', async (req, res) => {
     const events = await store.listEvents(req.query);

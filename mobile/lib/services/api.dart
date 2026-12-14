@@ -3,9 +3,13 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
-  ApiClient({this.baseUrl = defaultBase});
+  ApiClient({String? baseUrl})
+      : baseUrl = (baseUrl ?? defaultBase).replaceFirst(RegExp(r'/+$'), '');
 
-  static const defaultBase = 'http://192.168.137.163:4000';
+  static const defaultBase = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://192.168.137.163:4000',
+  );
   final String baseUrl;
   String? token;
 
@@ -13,7 +17,8 @@ class ApiClient {
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
-        if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+        if (token != null && token!.isNotEmpty)
+          'Authorization': 'Bearer $token',
       };
 
   Future<void> _ensureToken() async {
@@ -22,7 +27,8 @@ class ApiClient {
     token = prefs.getString('srs_token');
   }
 
-  Future<Map<String, dynamic>> _send(String method, String path, [Object? body]) async {
+  Future<Map<String, dynamic>> _send(String method, String path,
+      [Object? body]) async {
     await _ensureToken();
     final uri = _u(path);
     final headers = _headers;
@@ -30,32 +36,45 @@ class ApiClient {
     final http.Response response;
     switch (method) {
       case 'GET':
-        response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 12));
+        response = await http
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 12));
       case 'POST':
-        response = await http.post(uri, headers: headers, body: encoded).timeout(const Duration(seconds: 12));
+        response = await http
+            .post(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 12));
       case 'PUT':
-        response = await http.put(uri, headers: headers, body: encoded).timeout(const Duration(seconds: 12));
+        response = await http
+            .put(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 12));
       default:
         throw ApiException('Método no soportado: $method');
     }
-    final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
-    final data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    final decoded =
+        response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    final data =
+        decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
     if (response.statusCode == 401) {
       token = null;
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('srs_token');
+      await prefs.remove('srs_user');
     }
     if (response.statusCode >= 400) {
-      throw ApiException(data['error']?.toString() ?? 'Error ${response.statusCode}');
+      throw ApiException(
+          data['error']?.toString() ?? 'Error ${response.statusCode}');
     }
     return data;
   }
 
   Future<Map<String, dynamic>> login(String email, String password) async {
-    final data = await _send('POST', '/api/auth/login', {'email': email, 'password': password});
+    final data = await _send(
+        'POST', '/api/auth/login', {'email': email, 'password': password});
     token = data['token'] as String?;
     return data;
   }
+
+  Future<Map<String, dynamic>> me() => _send('GET', '/api/auth/me');
 
   Future<Map<String, dynamic>> registerDriver(Map<String, dynamic> body) async {
     final data = await _send('POST', '/api/auth/register-driver', body);
@@ -73,6 +92,18 @@ class ApiClient {
     return data['events'] as List<dynamic>? ?? [];
   }
 
+  Future<List<dynamic>> activeAlerts() async {
+    final data = await _send('GET', '/api/alerts/active');
+    return data['alerts'] as List<dynamic>? ?? [];
+  }
+
+  Future<void> acknowledgeAlert(int id) async {
+    await _send('POST', '/api/alerts/$id/actions', {
+      'accion': 'CONFIRMADA',
+      'meta': 'Atendida desde la aplicación móvil',
+    });
+  }
+
   Future<Map<String, dynamic>> driverProfile() async {
     final data = await _send('GET', '/api/drivers/me/profile');
     return data['driver'] as Map<String, dynamic>? ?? {};
@@ -83,8 +114,9 @@ class ApiClient {
     return data['events'] as List<dynamic>? ?? [];
   }
 
-  Future<void> testDriverDrowsiness({required String nivel, String? descripcion}) async {
-    await _send('POST', '/api/telemetry/driver-drowsiness-test', {
+  Future<Map<String, dynamic>> testDriverDrowsiness(
+      {required String nivel, String? descripcion}) async {
+    return _send('POST', '/api/telemetry/driver-drowsiness-test', {
       'nivel': nivel,
       if (descripcion != null) 'descripcion': descripcion,
     });
@@ -99,23 +131,8 @@ class ApiClient {
     await _send('PUT', '/api/config', body);
   }
 
-  Future<void> reportSos({required String codigo, required double lat, required double lng}) async {
-    final prefs = await SharedPreferences.getInstance();
-    final user = prefs.getString('srs_user');
-    final isDriver = user != null && user.contains('"rol":"conductor"');
-    if (isDriver) {
-      await _send('POST', '/api/telemetry/driver-sos', {'lat': lat, 'lng': lng});
-      return;
-    }
-    await _send('POST', '/api/telemetry/event', {
-      'codigo': codigo,
-      'tipo': 'SOS',
-      'riesgo': 'CRITICO',
-      'lat': lat,
-      'lng': lng,
-      'velocidad': 0,
-      'descripcion': 'SOS manual enviado desde la app móvil del conductor.',
-    });
+  Future<void> reportSos() async {
+    await _send('POST', '/api/telemetry/driver-sos', {});
   }
 }
 

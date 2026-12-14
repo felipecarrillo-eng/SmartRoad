@@ -6,8 +6,9 @@ import '../services/api.dart';
 import '../theme.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.onLogout});
+  const ProfileScreen({super.key, required this.user, required this.onLogout});
 
+  final User user;
   final VoidCallback onLogout;
 
   @override
@@ -25,7 +26,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.user.rol == 'conductor') {
+      _load();
+    } else {
+      _loading = false;
+    }
   }
 
   Future<void> _load() async {
@@ -90,6 +95,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.user.rol == 'admin') {
+      return SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(children: [
+              const Expanded(child: Text('Mi perfil', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+              IconButton(onPressed: widget.onLogout, icon: const Icon(Icons.logout)),
+            ]),
+            const SizedBox(height: 12),
+            _card('Cuenta', widget.user.nombre, Icons.admin_panel_settings, AppColors.info),
+            const SizedBox(height: 10),
+            _dataCard('Datos de acceso', {'Correo': widget.user.email, 'Rol': 'Administrador'}),
+          ],
+        ),
+      );
+    }
     if (_loading) return const Center(child: CircularProgressIndicator(color: AppColors.danger));
     if (_error != null && _driver == null) {
       return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!), const SizedBox(height: 12), OutlinedButton(onPressed: _load, child: const Text('Reintentar'))]));

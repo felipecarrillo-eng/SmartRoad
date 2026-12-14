@@ -7,7 +7,7 @@ class User {
   const User({required this.id, required this.nombre, required this.email, required this.rol});
 
   factory User.fromJson(Map<String, dynamic> json) => User(
-        id: (json['id'] as num?)?.toInt() ?? 0,
+        id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
         nombre: json['nombre'] as String? ?? 'Operador',
         email: json['email'] as String? ?? '',
         rol: json['rol'] as String? ?? 'conductor',
@@ -100,7 +100,7 @@ class Vehicle {
   });
 
   factory Vehicle.fromJson(Map<String, dynamic> json) => Vehicle(
-        id: json['id'] as int,
+        id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
         codigo: json['codigo'] as String? ?? '',
         nombre: json['nombre'] as String? ?? '',
         placa: json['placa'] as String? ?? '',
@@ -140,7 +140,7 @@ class Evento {
   });
 
   factory Evento.fromJson(Map<String, dynamic> json) => Evento(
-        id: json['id'] as int,
+        id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
         tipo: json['tipo'] as String? ?? 'EVENTO',
         riesgo: json['riesgo'] as String? ?? 'MEDIO',
         vehiculo: json['vehiculo_codigo'] as String? ?? '',
@@ -169,4 +169,14 @@ class AppConfig {
     required this.umbralAmarillo,
     required this.umbralRojo,
   });
+
+  factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
+        alertaSonora: json['alerta_sonora'] == true || json['alerta_sonora'] == 1,
+        alertaVibracion: json['alerta_vibracion'] == true || json['alerta_vibracion'] == 1,
+        alertaVisual: json['alerta_visual'] == true || json['alerta_visual'] == 1,
+        numeroEmergencia: json['numero_emergencia']?.toString() ?? '123',
+        sensibilidad: (json['sensibilidad'] as num?)?.toInt() ?? 70,
+        umbralAmarillo: (json['umbral_amarillo'] as num?)?.toInt() ?? 50,
+        umbralRojo: (json['umbral_rojo'] as num?)?.toInt() ?? 80,
+      );
 }

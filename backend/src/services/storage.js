@@ -143,6 +143,10 @@ class MemoryStore {
     return this.vehicles.find((v) => v.codigo === code) || null;
   }
 
+  async getVehicleByDriverId(driverId) {
+    return this.vehicles.find((v) => Number(v.conductor_id) === Number(driverId)) || null;
+  }
+
   async updateVehicle(id, patch) {
     const v = this.vehicles.find((x) => x.id === Number(id));
     if (!v) return null;
@@ -188,12 +192,13 @@ class MemoryStore {
 
   async createEvent(evt) {
     const vehicle = evt.vehiculo_id ? this.vehicles.find((v) => v.id === Number(evt.vehiculo_id)) : null;
+    const driver = evt.conductor_id ? this.drivers.find((d) => d.id === Number(evt.conductor_id)) : null;
     const row = {
       id: this.next('event'),
       atendido: false,
       atendido_por: null,
       vehiculo_codigo: vehicle?.codigo || null,
-      conductor_nombre: vehicle?.conductor_nombre || null,
+      conductor_nombre: driver?.nombre || vehicle?.conductor_nombre || null,
       ruta: vehicle?.ruta || null,
       ...evt,
       timestamp: evt.timestamp || new Date().toISOString()
@@ -488,6 +493,11 @@ class MySqlStore {
     return this.vehicleShape(this.row(rows));
   }
 
+  async getVehicleByDriverId(driverId) {
+    const rows = await this.q('SELECT v.*, d.nombre AS conductor_nombre FROM vehiculos v LEFT JOIN conductores d ON d.id = v.conductor_id WHERE v.conductor_id = ? LIMIT 1', [driverId]);
+    return this.vehicleShape(this.row(rows));
+  }
+
   async updateVehicle(id, patch) {
     const allowed = ['estado', 'riesgo', 'lat', 'lng', 'velocidad', 'bateria', 'conductor_id'];
     const keys = Object.keys(patch).filter((k) => allowed.includes(k));
@@ -572,13 +582,13 @@ class MySqlStore {
     }
     if (filter.solo_anomalias === 'true') cond.push('riesgo <> "BAJO"');
     const where = cond.length ? `WHERE ${cond.join(' AND ')}` : '';
-    const rows = await this.q(`SELECT e.*, v.codigo AS vehiculo_codigo, v.ruta, d.nombre AS conductor_nombre FROM eventos e LEFT JOIN vehiculos v ON v.id = e.vehiculo_id LEFT JOIN conductores d ON d.id = v.conductor_id ${where} ORDER BY e.timestamp DESC`, params);
+    const rows = await this.q(`SELECT e.*, v.codigo AS vehiculo_codigo, v.ruta, d.nombre AS conductor_nombre FROM eventos e LEFT JOIN vehiculos v ON v.id = e.vehiculo_id LEFT JOIN conductores d ON d.id = COALESCE(e.conductor_id, v.conductor_id) ${where} ORDER BY e.timestamp DESC`, params);
     return rows.map((r) => ({ ...r, lat: Number(r.lat), lng: Number(r.lng), velocidad: Number(r.velocidad), respuesta_ms: Number(r.respuesta_ms || 0) }));
   }
 
   async getEvent(id) {
     const rows = await this.q(
-      'SELECT e.*, v.codigo AS vehiculo_codigo, v.ruta, d.nombre AS conductor_nombre FROM eventos e LEFT JOIN vehiculos v ON v.id = e.vehiculo_id LEFT JOIN conductores d ON d.id = v.conductor_id WHERE e.id = ? LIMIT 1',
+      'SELECT e.*, v.codigo AS vehiculo_codigo, v.ruta, d.nombre AS conductor_nombre FROM eventos e LEFT JOIN vehiculos v ON v.id = e.vehiculo_id LEFT JOIN conductores d ON d.id = COALESCE(e.conductor_id, v.conductor_id) WHERE e.id = ? LIMIT 1',
       [id]
     );
     const r = this.row(rows);

@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models.dart';
 import '../services/api.dart';
 import '../theme.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key, required this.onRegistered});
 
-  final VoidCallback onRegistered;
+  final ValueChanged<User> onRegistered;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -50,7 +51,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('srs_token', data['token'] as String);
       await prefs.setString('srs_user', jsonEncode(data['user']));
-      if (mounted) widget.onRegistered();
+      if (mounted) widget.onRegistered(User.fromJson(Map<String, dynamic>.from(data['user'] as Map)));
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {

@@ -20,9 +20,9 @@ class _SosScreenState extends State<SosScreen> {
       _result = null;
     });
     try {
-      await _api.reportSos(codigo: 'TRK-001', lat: 4.7031, lng: -74.1292);
+      await _api.reportSos();
       if (!mounted) return;
-      setState(() => _result = 'Señal SOS enviada al centro de control (RF4). Llamando a emergencias…');
+      setState(() => _result = 'Señal SOS enviada al centro de control (RF4). Se asociará con el último dato de ubicación del vehículo asignado.');
     } catch (err) {
       if (!mounted) return;
       setState(() => _result = 'Error: $err');
@@ -42,7 +42,7 @@ class _SosScreenState extends State<SosScreen> {
             const Text('Botón de emergencia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
             const Text(
-              'Al presionarlo se envía la ubicación GPS actual y se contacta al número de emergencia configurado (RF4).',
+              'Al presionarlo se envía una alerta SOS al centro de control y se asocia con el vehículo que tienes asignado (RF4).',
               style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
             ),
             const Spacer(),
@@ -96,7 +96,7 @@ class _SosScreenState extends State<SosScreen> {
               children: [
                 Icon(Icons.location_on, color: AppColors.info, size: 16),
                 SizedBox(width: 6),
-                Text('GPS: 4.7031, -74.1292 · Ruta 45', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                Text('Ubicación del último dato de telemetría disponible', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ],
             ),
           ],

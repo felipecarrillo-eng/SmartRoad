@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/risk_semaphore.dart';
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  const HistoryScreen({super.key, required this.user});
+
+  final User user;
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -35,10 +36,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Future<void> _load({bool quiet = false}) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final user = prefs.getString('srs_user');
-      final isDriver = user != null && user.contains('"rol":"conductor"');
-      final raw = isDriver ? await _api.driverEvents() : await _api.events();
+      final raw = widget.user.rol == 'conductor'
+          ? await _api.driverEvents()
+          : await _api.events();
       if (!mounted) return;
       setState(() {
         _events

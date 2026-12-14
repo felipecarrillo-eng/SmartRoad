@@ -40,7 +40,7 @@ function buildStore() {
   );
 
   state.drivers.push(
-    { id: ++seq.driver, nombre: 'Juan Pérez', documento: '79.123.456', telefono: '+57 311 000 1122', licencia: 'C3', empresa: 'Transportes Ruta 45', jornada_horas: 7.5, ultimo_descanso: '02:40', kilometros: 412, fatiga_actual: 38, viajes: 6, riesgo: 'BAJO' },
+    { id: ++seq.driver, usuario_id: 3, nombre: 'Juan Pérez', documento: '79.123.456', telefono: '+57 311 000 1122', licencia: 'C3', empresa: 'Transportes Ruta 45', jornada_horas: 7.5, ultimo_descanso: '02:40', kilometros: 412, fatiga_actual: 38, viajes: 6, riesgo: 'BAJO' },
     { id: ++seq.driver, nombre: 'Lucía Gómez', documento: '1.024.567.890', telefono: '+57 315 000 3344', licencia: 'C1', empresa: 'Transportes Ruta 45', jornada_horas: 5.0, ultimo_descanso: '05:10', kilometros: 268, fatiga_actual: 22, viajes: 4, riesgo: 'BAJO' },
     { id: ++seq.driver, nombre: 'Carlos Ruiz', documento: '79.900.123', telefono: '+57 300 000 5566', licencia: 'C3', empresa: 'Flota Andina', jornada_horas: 6.2, ultimo_descanso: '03:55', kilometros: 310, fatiga_actual: 45, viajes: 5, riesgo: 'MEDIO' },
     { id: ++seq.driver, nombre: 'Ana Torres', documento: '1.098.765.432', telefono: '+57 320 000 7788', licencia: 'C3', empresa: 'Transportes Ruta 45', jornada_horas: 11.4, ultimo_descanso: '07:20', kilometros: 655, fatiga_actual: 86, viajes: 3, riesgo: 'CRITICO' }

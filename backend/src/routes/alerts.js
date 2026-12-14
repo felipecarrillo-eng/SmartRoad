@@ -1,5 +1,5 @@
 const express = require('express');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 
 const ACTION_TO_ESTADO = {
   CONFIRMADA: 'GESTIONADA',
@@ -16,7 +16,7 @@ const ACTION_LABEL = {
 module.exports = (store, ctx) => {
   const router = express.Router();
 
-  router.use(requireAuth);
+  router.use(requireAuth, requireAdmin);
 
   router.get('/', async (req, res) => {
     const alerts = await store.listAlerts(req.query);
