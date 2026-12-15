@@ -11,7 +11,7 @@ Uint8List? compactNv21Bytes({
 
   final requiredLength = width * height * 3 ~/ 2;
   if (bytes.length < requiredLength) return null;
-  return Uint8List.sublistView(bytes, 0, requiredLength);
+  return Uint8List.fromList(bytes.sublist(0, requiredLength));
 }
 
 Uint8List? yuv420ToNv21({

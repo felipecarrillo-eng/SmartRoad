@@ -38,6 +38,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
   DateTime? _normalSince;
   bool _processingFrame = false;
   bool _cameraStarting = false;
+  bool _disposing = false;
   bool _loading = true;
   bool _alarmActive = false;
   bool _soundEnabled = true;
@@ -49,6 +50,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
   String? _error;
   String? _networkError;
   String? _alarmError;
+  Completer<void>? _frameCompletion;
 
   @override
   void initState() {
@@ -60,17 +62,28 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_disposing) return;
     final camera = _camera;
     if (camera == null) return;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
-      camera.stopImageStream().catchError((_) {});
+      unawaited(_stopImageStream(camera));
       _alarmTimer?.cancel();
       unawaited(_syncNativeAlarm(forceStop: true));
     } else if (state == AppLifecycleState.resumed &&
         camera.value.isInitialized) {
       _startImageStream(camera);
       if (_alarmActive) _updateAlarmOutput();
+    }
+  }
+
+  Future<void> _stopImageStream(CameraController camera) async {
+    try {
+      if (camera.value.isInitialized && camera.value.isStreamingImages) {
+        await camera.stopImageStream();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('No se pudo detener el flujo de cámara: $error\n$stackTrace');
     }
   }
 
@@ -94,7 +107,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
   }
 
   Future<void> _startCamera() async {
-    if (!mounted || _cameraStarting) return;
+    if (!mounted || _disposing || _cameraStarting) return;
     _cameraStarting = true;
     setState(() {
       _loading = true;
@@ -104,7 +117,8 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
     try {
       final previousCamera = _camera;
       _camera = null;
-      await previousCamera?.dispose();
+      await _releaseCamera(previousCamera);
+      if (!mounted || _disposing) return;
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
         throw StateError('El dispositivo no tiene una cámara disponible.');
@@ -122,7 +136,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
             : ImageFormatGroup.bgra8888,
       );
       await controller.initialize();
-      if (!mounted) {
+      if (!mounted || _disposing) {
         await controller.dispose();
         return;
       }
@@ -131,10 +145,17 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
       await _startImageStream(controller);
     } catch (error) {
       if (controller != null) {
-        await controller.dispose();
+        try {
+          await _releaseCamera(controller);
+        } catch (disposeError, stackTrace) {
+          debugPrint(
+            'No se pudo liberar la cámara después del error: '
+            '$disposeError\n$stackTrace',
+          );
+        }
       }
-      _camera = null;
-      if (mounted) {
+      if (identical(_camera, controller)) _camera = null;
+      if (mounted && !_disposing) {
         setState(() {
           _loading = false;
           _error = 'No se pudo iniciar la cámara: $error';
@@ -146,33 +167,54 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
   }
 
   Future<void> _startImageStream(CameraController camera) async {
+    if (!mounted || _disposing || !camera.value.isInitialized) return;
     if (!camera.value.isStreamingImages) {
       await camera.startImageStream(_processCameraImage);
     }
   }
 
   Future<void> _processCameraImage(CameraImage image) async {
-    if (_processingFrame || image.planes.isEmpty || _error != null) return;
+    if (!mounted || _disposing || _processingFrame || _error != null) return;
+    if (image.planes.isEmpty) {
+      debugPrint('Se descartó un frame de cámara sin planos.');
+      return;
+    }
+    final camera = _camera;
+    if (camera == null ||
+        !camera.value.isInitialized ||
+        !camera.value.isStreamingImages) {
+      return;
+    }
+
     _processingFrame = true;
+    final completion = Completer<void>();
+    _frameCompletion = completion;
+    _PreparedCameraInput? preparedInput;
     try {
-      final camera = _camera;
-      if (camera == null) return;
       final rotation = _imageRotation(camera);
-      final input = _inputImageFromCameraImage(image, rotation);
-      if (input == null) {
-        if (mounted) {
+      if (rotation == null) {
+        if (mounted && !_disposing) {
           setState(() => _error =
-              'La cámara entregó un formato de imagen no compatible. Pulsa Reintentar.');
+              'No se pudo determinar una rotación válida para la cámara.');
         }
         return;
       }
-      final faces = await _detector.processImage(input);
-      if (!mounted) return;
+      preparedInput = _inputImageFromCameraImage(image, rotation);
+      if (preparedInput == null) {
+        if (mounted && !_disposing) {
+          setState(() => _error =
+              'El formato o tamaño del frame no es válido para ML Kit.\n'
+                  '${_cameraFrameInfo(image)}');
+        }
+        return;
+      }
+      final faces = await _detector.processImage(preparedInput.image);
+      if (!mounted || _disposing || !identical(_camera, camera)) return;
       _processFaces(faces);
     } catch (error) {
-      final frameInfo = _cameraFrameInfo(image);
+      final frameInfo = _cameraFrameInfo(image, preparedInput);
       debugPrint('Falló el análisis de la cámara: $error; $frameInfo');
-      if (mounted) {
+      if (mounted && !_disposing) {
         final message = error is PlatformException
             ? '${error.code}: ${error.message ?? error.details ?? ''}'
             : error.toString();
@@ -183,84 +225,118 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
       }
     } finally {
       _processingFrame = false;
+      if (identical(_frameCompletion, completion)) _frameCompletion = null;
+      if (!completion.isCompleted) completion.complete();
     }
   }
 
-  String _cameraFrameInfo(CameraImage image) {
+  String _cameraFrameInfo(
+    CameraImage image, [
+    _PreparedCameraInput? preparedInput,
+  ]) {
     final planes = image.planes
         .map((plane) =>
             '${plane.bytes.length}B/${plane.bytesPerRow}/${plane.bytesPerPixel ?? 1}')
         .join(', ');
-    return 'Formato ${image.format.group}/${image.format.raw}, '
-        '${image.width}x${image.height}, planos: $planes';
+    final inputInfo = preparedInput == null
+        ? 'entrada ML Kit: no preparada'
+        : 'entrada ML Kit: ${preparedInput.bytesLength}B, '
+            '${preparedInput.format.rawValue}, '
+            'stride ${preparedInput.bytesPerRow}, '
+            'rotación ${preparedInput.rotation.rawValue}';
+    return 'Captura ${image.format.group}/${image.format.raw}, '
+        '${image.width}x${image.height}, planos: $planes; $inputInfo';
   }
 
-  InputImageRotation _imageRotation(CameraController camera) {
+  InputImageRotation? _imageRotation(CameraController camera) {
     const orientations = {
       DeviceOrientation.portraitUp: 0,
       DeviceOrientation.landscapeLeft: 90,
       DeviceOrientation.portraitDown: 180,
       DeviceOrientation.landscapeRight: 270,
     };
-    final deviceRotation = orientations[camera.value.deviceOrientation] ?? 0;
+    final deviceRotation = orientations[camera.value.deviceOrientation];
+    if (deviceRotation == null) return null;
     final sensorOrientation = camera.description.sensorOrientation;
     final rotation =
         camera.description.lensDirection == CameraLensDirection.front
             ? (sensorOrientation + deviceRotation) % 360
             : (sensorOrientation - deviceRotation + 360) % 360;
-    return InputImageRotationValue.fromRawValue(rotation) ??
-        InputImageRotation.rotation0deg;
+    return InputImageRotationValue.fromRawValue(rotation);
   }
 
-  InputImage? _inputImageFromCameraImage(
+  _PreparedCameraInput? _inputImageFromCameraImage(
     CameraImage image,
     InputImageRotation rotation,
   ) {
-    Uint8List? bytes;
-    var format = InputImageFormat.nv21;
-    var bytesPerRow = image.planes.first.bytesPerRow;
-
-    if (Platform.isAndroid && image.planes.length == 3) {
-      bytes = yuv420ToNv21(
-        width: image.width,
-        height: image.height,
-        planes: image.planes.map((plane) => plane.bytes).toList(),
-        bytesPerRow: image.planes.map((plane) => plane.bytesPerRow).toList(),
-        bytesPerPixel:
-            image.planes.map((plane) => plane.bytesPerPixel ?? 1).toList(),
-      );
-      bytesPerRow = image.width;
-    } else if (Platform.isAndroid && image.planes.length == 1) {
-      // CameraX may leave Y-plane padding at the end of its NV21 buffer.
-      bytes = compactNv21Bytes(
-        bytes: image.planes.first.bytes,
-        width: image.width,
-        height: image.height,
-      );
-      bytesPerRow = image.width;
-    } else if (Platform.isIOS &&
-        image.format.group == ImageFormatGroup.bgra8888 &&
-        image.planes.length == 1) {
-      bytes = image.planes.first.bytes;
-      format = InputImageFormat.bgra8888;
-    }
-
-    if (bytes == null ||
-        image.width <= 0 ||
-        image.height <= 0 ||
-        (Platform.isAndroid &&
-            bytes.length < image.width * image.height * 3 ~/ 2)) {
+    if (image.width <= 0 || image.height <= 0 || image.planes.isEmpty) {
       return null;
     }
 
-    return InputImage.fromBytes(
-      bytes: bytes,
-      metadata: InputImageMetadata(
-        size: Size(image.width.toDouble(), image.height.toDouble()),
-        rotation: rotation,
-        format: format,
-        bytesPerRow: bytesPerRow,
+    Uint8List? bytes;
+    var format = InputImageFormat.nv21;
+    late final int bytesPerRow;
+
+    if (Platform.isAndroid) {
+      if (image.format.group == ImageFormatGroup.nv21 &&
+          image.format.raw == InputImageFormat.nv21.rawValue &&
+          image.planes.length == 1) {
+        bytes = compactNv21Bytes(
+          bytes: image.planes.first.bytes,
+          width: image.width,
+          height: image.height,
+        );
+      } else if (image.format.group == ImageFormatGroup.yuv420 &&
+          image.format.raw == InputImageFormat.yuv_420_888.rawValue &&
+          image.planes.length == 3) {
+        bytes = yuv420ToNv21(
+          width: image.width,
+          height: image.height,
+          planes: image.planes.map((plane) => plane.bytes).toList(),
+          bytesPerRow: image.planes.map((plane) => plane.bytesPerRow).toList(),
+          bytesPerPixel:
+              image.planes.map((plane) => plane.bytesPerPixel ?? 1).toList(),
+        );
+      } else {
+        return null;
+      }
+      bytesPerRow = image.width;
+      final expectedLength = image.width * image.height * 3 ~/ 2;
+      if (image.width.isOdd ||
+          image.height.isOdd ||
+          bytes == null ||
+          bytes.length != expectedLength) {
+        return null;
+      }
+    } else if (Platform.isIOS &&
+        image.format.group == ImageFormatGroup.bgra8888 &&
+        image.format.raw == InputImageFormat.bgra8888.rawValue &&
+        image.planes.length == 1) {
+      bytes = image.planes.first.bytes;
+      format = InputImageFormat.bgra8888;
+      bytesPerRow = image.planes.first.bytesPerRow;
+      if (bytesPerRow < image.width * 4 ||
+          bytes.length < bytesPerRow * image.height) {
+        return null;
+      }
+    } else {
+      return null;
+    }
+
+    return _PreparedCameraInput(
+      image: InputImage.fromBytes(
+        bytes: bytes,
+        metadata: InputImageMetadata(
+          size: Size(image.width.toDouble(), image.height.toDouble()),
+          rotation: rotation,
+          format: format,
+          bytesPerRow: bytesPerRow,
+        ),
       ),
+      bytesLength: bytes.length,
+      bytesPerRow: bytesPerRow,
+      format: format,
+      rotation: rotation,
     );
   }
 
@@ -385,13 +461,48 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
 
   @override
   void dispose() {
+    _disposing = true;
     WidgetsBinding.instance.removeObserver(this);
     _alarmTimer?.cancel();
     unawaited(_syncNativeAlarm(forceStop: true));
     final camera = _camera;
-    camera?.dispose();
-    _detector.close();
+    _camera = null;
+    unawaited(_disposeCameraAndDetector(camera));
     super.dispose();
+  }
+
+  Future<void> _releaseCamera(CameraController? camera) async {
+    if (camera == null) {
+      final processing = _frameCompletion?.future;
+      if (processing != null) await processing;
+      return;
+    }
+
+    try {
+      if (camera.value.isInitialized && camera.value.isStreamingImages) {
+        await camera.stopImageStream();
+      }
+    } finally {
+      final processing = _frameCompletion?.future;
+      if (processing != null) await processing;
+      await camera.dispose();
+    }
+  }
+
+  Future<void> _disposeCameraAndDetector(CameraController? camera) async {
+    try {
+      await _releaseCamera(camera);
+    } catch (error, stackTrace) {
+      debugPrint('No se pudo liberar la cámara: $error\n$stackTrace');
+    }
+
+    try {
+      final processing = _frameCompletion?.future;
+      if (processing != null) await processing;
+      await _detector.close();
+    } catch (error, stackTrace) {
+      debugPrint('No se pudo cerrar el detector facial: $error\n$stackTrace');
+    }
   }
 
   @override
@@ -523,6 +634,22 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
       ),
     );
   }
+}
+
+class _PreparedCameraInput {
+  const _PreparedCameraInput({
+    required this.image,
+    required this.bytesLength,
+    required this.bytesPerRow,
+    required this.format,
+    required this.rotation,
+  });
+
+  final InputImage image;
+  final int bytesLength;
+  final int bytesPerRow;
+  final InputImageFormat format;
+  final InputImageRotation rotation;
 }
 
 class _EyeSample {

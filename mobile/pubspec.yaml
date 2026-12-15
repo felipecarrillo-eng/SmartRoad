@@ -1,7 +1,7 @@
 name: smartroad_sos
 description: SmartRoad S.O.S - app móvil para el conductor. Detección de somnolencia, alertas y emergencia.
 publish_to: "none"
-version: 1.0.5+6
+version: 1.0.6+7
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
