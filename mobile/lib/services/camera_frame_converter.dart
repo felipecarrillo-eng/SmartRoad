@@ -1,5 +1,19 @@
 import 'dart:typed_data';
 
+Uint8List? compactNv21Bytes({
+  required Uint8List bytes,
+  required int width,
+  required int height,
+}) {
+  if (width <= 0 || height <= 0 || width.isOdd || height.isOdd) {
+    return null;
+  }
+
+  final requiredLength = width * height * 3 ~/ 2;
+  if (bytes.length < requiredLength) return null;
+  return Uint8List.sublistView(bytes, 0, requiredLength);
+}
+
 Uint8List? yuv420ToNv21({
   required int width,
   required int height,

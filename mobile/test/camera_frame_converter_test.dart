@@ -4,6 +4,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smartroad_sos/services/camera_frame_converter.dart';
 
 void main() {
+  test('trims trailing padding from an NV21 camera frame', () {
+    final result = compactNv21Bytes(
+      bytes: Uint8List.fromList([1, 2, 3, 4, 5, 6, 99, 99]),
+      width: 2,
+      height: 2,
+    );
+
+    expect(result, [1, 2, 3, 4, 5, 6]);
+  });
+
+  test('rejects NV21 data shorter than the image dimensions require', () {
+    final result = compactNv21Bytes(
+      bytes: Uint8List.fromList([1, 2, 3]),
+      width: 2,
+      height: 2,
+    );
+
+    expect(result, isNull);
+  });
+
   test('converts planar YUV 4:2:0 to NV21 VU order', () {
     final result = yuv420ToNv21(
       width: 2,

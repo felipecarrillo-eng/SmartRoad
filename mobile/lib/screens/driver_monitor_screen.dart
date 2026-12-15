@@ -231,7 +231,13 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
       );
       bytesPerRow = image.width;
     } else if (Platform.isAndroid && image.planes.length == 1) {
-      bytes = image.planes.first.bytes;
+      // CameraX may leave Y-plane padding at the end of its NV21 buffer.
+      bytes = compactNv21Bytes(
+        bytes: image.planes.first.bytes,
+        width: image.width,
+        height: image.height,
+      );
+      bytesPerRow = image.width;
     } else if (Platform.isIOS &&
         image.format.group == ImageFormatGroup.bgra8888 &&
         image.planes.length == 1) {
