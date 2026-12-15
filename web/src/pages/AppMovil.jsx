@@ -1,10 +1,8 @@
-import { Smartphone, Activity, History, SlidersHorizontal, Siren, Bluetooth, MapPin, Bell, Download, TerminalSquare } from 'lucide-react';
+import { Smartphone, Activity, History, SlidersHorizontal, Siren, MapPin, Bell, Download } from 'lucide-react';
 import { useApp } from '../store/AppContext';
-import { useState } from 'react';
 
 export default function AppMovil() {
   const { config } = useApp();
-  const [showCommands, setShowCommands] = useState(false);
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
@@ -14,21 +12,20 @@ export default function AppMovil() {
             SmartRoad <span className="text-danger-bright">S.O.S</span> <span className="text-muted text-base">· Flutter</span>
           </h2>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-            Prototipo Flutter para el conductor: semáforo de riesgo (RF8), botón SOS (RF4),
-            historial de eventos (RF10) y configuración de alertas (CU-05). El enlace al
-            ESP32 (BLE/Wi-Fi) y el GPS real están en desarrollo; los valores de la app son simulados.
+            Aplicación Android para conductores y administradores. El conductor puede monitorear
+            somnolencia con la cámara del teléfono y sincronizar eventos; el administrador consulta
+            la flota y atiende alertas.
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Feature icon={Activity} title="Monitoreo en vivo" desc="Nivel de fatiga estimado (simulado) y semáforo verde/amarillo/rojo." />
-            <Feature icon={History} title="Historial" desc="Registro de micro sueños y alertas con ubicación y nivel de riesgo." />
-            <Feature icon={SlidersHorizontal} title="Configuración de alerta" desc="Sonido, vibración o luz. Umbrales y sensibilidad (CU-05)." />
-            <Feature icon={Siren} title="Botón SOS" desc="Envío de la señal de emergencia al centro de control (RF4)." />
+            <Feature icon={Activity} title="Monitoreo en vivo" desc="Análisis facial en el dispositivo y estimación PERCLOS." />
+            <Feature icon={History} title="Historial" desc="Eventos separados por conductor y visibles para administración." />
+            <Feature icon={SlidersHorizontal} title="Alertas" desc="Alarma sonora y vibración configurables mientras la app está abierta." />
+            <Feature icon={Siren} title="Botón SOS" desc="Envía una alerta asociada al vehículo asignado." />
           </div>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            <Chip icon={Bluetooth} label="Enlace ESP32 · en desarrollo" />
-            <Chip icon={MapPin} label="GPS · en desarrollo" />
+            <Chip icon={MapPin} label="Ubicación · última telemetría del vehículo" />
             <Chip icon={Bell} label="Alerta sonora (RNF6)" />
             <Chip icon={Smartphone} label="Android" />
           </div>
@@ -36,38 +33,38 @@ export default function AppMovil() {
 
         <div className="relative">
           <div className="card h-full p-6">
-            <p className="section-title mb-4">Build</p>
+            <p className="section-title mb-4">Descarga</p>
             <div className="rounded-2xl border border-border bg-surface-2 p-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger/15 text-danger-bright">
-                  <TerminalSquare size={20} />
+                  <Smartphone size={20} />
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-bold">APK del conductor</p>
-                  <p className="text-[11px] text-faint">Se compila con Flutter desde la carpeta mobile/ · paquete com.seaa.smartroad.sos</p>
+                  <p className="text-[11px] text-faint">Android · SmartRoad S.O.S</p>
                 </div>
               </div>
-              <button className="btn-primary mt-4 w-full" onClick={() => setShowCommands((v) => !v)}>
-                <Download size={16} /> {showCommands ? 'Ocultar pasos' : 'Ver pasos para compilar'}
-              </button>
-              {showCommands && (
-                <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-bg p-3 text-[11px] leading-relaxed text-muted animate-rise">
-{`cd SmartRoadSOS/mobile
-flutter pub get
-flutter build apk --release
-# → build/app/outputs/flutter-apk/app-release.apk`}
-                </pre>
-              )}
+              <a className="btn-primary mt-4 w-full" href="/downloads/smartroad-sos.apk" download="smartroad-sos.apk">
+                <Download size={16} /> Descargar APK Android
+              </a>
+              <p className="mt-3 text-[11px] leading-relaxed text-faint">
+                Si Android bloquea la instalación, permite instalar aplicaciones desde esta fuente.
+                La cámara y las alarmas requieren que la app permanezca abierta.
+              </p>
             </div>
             <ul className="mt-5 space-y-2 text-[11px] text-muted">
               <li className="flex justify-between gap-2"><span>Framework</span><span className="font-mono text-text">Flutter · Dart</span></li>
-              <li className="flex justify-between gap-2"><span>API backend</span><span className="font-mono text-text">http://10.0.2.2:4000</span></li>
+              <li className="flex justify-between gap-2"><span>API backend</span><span className="font-mono text-text">Railway · HTTPS</span></li>
               <li className="flex justify-between gap-2"><span>N° emergencia</span><span className="font-mono text-text">{config?.numero_emergencia || '123'}</span></li>
             </ul>
           </div>
         </div>
       </div>
 
+      <p className="text-xs text-faint">
+        Las pantallas inferiores son ilustrativas; los datos en tiempo real dependen de la conexión
+        del teléfono y del vehículo.
+      </p>
       <Phones />
     </div>
   );

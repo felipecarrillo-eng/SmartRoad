@@ -23,6 +23,7 @@ export default function Sidebar({ open, onClose }) {
         { to: '/conductor', label: 'Mi perfil', icon: LayoutDashboard, end: true },
         { to: '/conductor/monitoreo', label: 'Monitoreo', icon: Radar },
         { to: '/conductor/eventos', label: 'Mis eventos', icon: History },
+        { to: '/conductor/app-movil', label: 'App móvil', icon: Smartphone },
         { to: '/conductor/configuracion', label: 'Configuración', icon: Settings }
       ]
     : NAV;

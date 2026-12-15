@@ -40,6 +40,7 @@ export default function App() {
       <Route path="/conductor" element={<Protected><Layout><ConductorInicio /></Layout></Protected>} />
       <Route path="/conductor/monitoreo" element={<Protected><Layout><ConductorMonitoreo /></Layout></Protected>} />
       <Route path="/conductor/eventos" element={<Protected><Layout><ConductorInicio showEvents /></Layout></Protected>} />
+      <Route path="/conductor/app-movil" element={<Protected><Layout><AppMovil /></Layout></Protected>} />
       <Route path="/conductor/configuracion" element={<Protected><Layout><Configuracion /></Layout></Protected>} />
       <Route
         path="/*"

@@ -15,11 +15,12 @@ const TITLES = {
   '/conductores': ['Conductores', 'Estado de fatiga, jornadas y seguimiento por conductor (RF10)'],
   '/alertas': ['Centro de alertas', 'Alertas críticas activas y gestionadas del sistema'],
   '/app-movil': ['App Móvil', 'Aplicación complementaria para el conductor (Flutter)'],
-  '/configuracion': ['Configuración', 'Umbrales de riesgo, tipo de alerta y número de emergencia (CU-05)']
-  ,'/conductor': ['Mi perfil', 'Información personal, vehículo y eventos propios']
-  ,'/conductor/monitoreo': ['Monitoreo personal', 'Prueba y seguimiento de somnolencia del conductor']
-  ,'/conductor/eventos': ['Mis eventos', 'Historial personal de somnolencia y seguridad']
-  ,'/conductor/configuracion': ['Configuración', 'Preferencias de alerta del conductor']
+  '/configuracion': ['Configuración', 'Umbrales de riesgo, tipo de alerta y número de emergencia (CU-05)'],
+  '/conductor': ['Mi perfil', 'Información personal, vehículo y eventos propios'],
+  '/conductor/monitoreo': ['Monitoreo personal', 'Prueba y seguimiento de somnolencia del conductor'],
+  '/conductor/eventos': ['Mis eventos', 'Historial personal de somnolencia y seguridad'],
+  '/conductor/app-movil': ['App móvil', 'Descarga la aplicación Android SmartRoad S.O.S'],
+  '/conductor/configuracion': ['Configuración', 'Preferencias de alerta del conductor']
 };
 
 export default function Layout({ children }) {

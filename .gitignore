@@ -13,6 +13,7 @@ mobile/build/
 .flutter-plugins
 .flutter-plugins-dependencies
 *.apk
+!web/public/downloads/smartroad-sos.apk
 *.aab
 *.keystore
 
