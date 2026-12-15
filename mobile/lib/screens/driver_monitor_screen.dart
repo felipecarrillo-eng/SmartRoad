@@ -109,9 +109,16 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
   Future<void> _startCamera() async {
     if (!mounted || _disposing || _cameraStarting) return;
     _cameraStarting = true;
+    if (_alarmActive) _setAlarm(false);
+    _samples.clear();
+    _closedSince = null;
+    _normalSince = null;
+    _reportedLevel = 'BAJO';
     setState(() {
       _loading = true;
       _error = null;
+      _hasFace = false;
+      _perclos = 0;
     });
     CameraController? controller;
     try {
@@ -132,7 +139,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
         ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: Platform.isAndroid
-            ? ImageFormatGroup.nv21
+            ? ImageFormatGroup.yuv420
             : ImageFormatGroup.bgra8888,
       );
       await controller.initialize();
@@ -155,12 +162,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
         }
       }
       if (identical(_camera, controller)) _camera = null;
-      if (mounted && !_disposing) {
-        setState(() {
-          _loading = false;
-          _error = 'No se pudo iniciar la cámara: $error';
-        });
-      }
+      _markMonitoringUnavailable('No se pudo iniciar la cámara: $error');
     } finally {
       _cameraStarting = false;
     }
@@ -193,19 +195,17 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
     try {
       final rotation = _imageRotation(camera);
       if (rotation == null) {
-        if (mounted && !_disposing) {
-          setState(() => _error =
-              'No se pudo determinar una rotación válida para la cámara.');
-        }
+        _markMonitoringUnavailable(
+          'No se pudo determinar una rotación válida para la cámara.',
+        );
         return;
       }
       preparedInput = _inputImageFromCameraImage(image, rotation);
       if (preparedInput == null) {
-        if (mounted && !_disposing) {
-          setState(() => _error =
-              'El formato o tamaño del frame no es válido para ML Kit.\n'
-                  '${_cameraFrameInfo(image)}');
-        }
+        _markMonitoringUnavailable(
+          'El formato o tamaño del frame no es válido para ML Kit.\n'
+          '${_cameraFrameInfo(image)}',
+        );
         return;
       }
       final faces = await _detector.processImage(preparedInput.image);
@@ -214,15 +214,15 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
     } catch (error) {
       final frameInfo = _cameraFrameInfo(image, preparedInput);
       debugPrint('Falló el análisis de la cámara: $error; $frameInfo');
-      if (mounted && !_disposing) {
-        final message = error is PlatformException
-            ? '${error.code}: ${error.message ?? error.details ?? ''}'
-            : error.toString();
-        final summary = message.split('\n').first.trim();
-        final shortMessage =
-            summary.length > 140 ? '${summary.substring(0, 140)}…' : summary;
-        setState(() => _error = 'Falló el análisis: $shortMessage\n$frameInfo');
-      }
+      final message = error is PlatformException
+          ? '${error.code}: ${error.message ?? error.details ?? ''}'
+          : error.toString();
+      final summary = message.split('\n').first.trim();
+      final shortMessage =
+          summary.length > 140 ? '${summary.substring(0, 140)}…' : summary;
+      _markMonitoringUnavailable(
+        'Falló el análisis: $shortMessage\n$frameInfo',
+      );
     } finally {
       _processingFrame = false;
       if (identical(_frameCompletion, completion)) _frameCompletion = null;
@@ -246,6 +246,29 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
             'rotación ${preparedInput.rotation.rawValue}';
     return 'Captura ${image.format.group}/${image.format.raw}, '
         '${image.width}x${image.height}, planos: $planes; $inputInfo';
+  }
+
+  void _markMonitoringUnavailable(String message) {
+    final shouldStopAlarm = _alarmActive;
+    _alarmTimer?.cancel();
+    _samples.clear();
+    _closedSince = null;
+    _normalSince = null;
+    _reportedLevel = 'BAJO';
+    if (mounted && !_disposing) {
+      setState(() {
+        _loading = false;
+        _error = message;
+        _alarmActive = false;
+        _hasFace = false;
+        _perclos = 0;
+      });
+    } else {
+      _alarmActive = false;
+    }
+    if (shouldStopAlarm) {
+      unawaited(_syncNativeAlarm(forceStop: true));
+    }
   }
 
   InputImageRotation? _imageRotation(CameraController camera) {
@@ -278,15 +301,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
     late final int bytesPerRow;
 
     if (Platform.isAndroid) {
-      if (image.format.group == ImageFormatGroup.nv21 &&
-          image.format.raw == InputImageFormat.nv21.rawValue &&
-          image.planes.length == 1) {
-        bytes = compactNv21Bytes(
-          bytes: image.planes.first.bytes,
-          width: image.width,
-          height: image.height,
-        );
-      } else if (image.format.group == ImageFormatGroup.yuv420 &&
+      if (image.format.group == ImageFormatGroup.yuv420 &&
           image.format.raw == InputImageFormat.yuv_420_888.rawValue &&
           image.planes.length == 3) {
         bytes = yuv420ToNv21(
@@ -507,12 +522,13 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
 
   @override
   Widget build(BuildContext context) {
+    final monitoringUnavailable = _error != null;
     final risk = _alarmActive || _perclos >= 65
         ? 'CRITICO'
         : _perclos >= 30
             ? 'MEDIO'
             : 'BAJO';
-    final color = riskColor(risk);
+    final color = monitoringUnavailable ? AppColors.muted : riskColor(risk);
     return SafeArea(
       child: Column(
         children: [
@@ -535,9 +551,16 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
                                 color: AppColors.muted, fontSize: 11)),
                       ]),
                 ),
-                Text(_loading ? 'INICIANDO' : 'EN VIVO',
-                    style: const TextStyle(
-                        color: AppColors.success,
+                Text(
+                    monitoringUnavailable
+                        ? 'NO DISPONIBLE'
+                        : _loading
+                            ? 'INICIANDO'
+                            : 'EN VIVO',
+                    style: TextStyle(
+                        color: monitoringUnavailable
+                            ? AppColors.dangerBright
+                            : AppColors.success,
                         fontSize: 10,
                         fontWeight: FontWeight.w800)),
               ],
@@ -580,38 +603,47 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
                         children: [
                           Row(children: [
                             Icon(
-                                _alarmActive
-                                    ? Icons.warning_rounded
-                                    : Icons.remove_red_eye,
+                                monitoringUnavailable
+                                    ? Icons.error_outline_rounded
+                                    : _alarmActive
+                                        ? Icons.warning_rounded
+                                        : Icons.remove_red_eye,
                                 color: color),
                             const SizedBox(width: 8),
                             Expanded(
                                 child: Text(
-                                    _alarmActive
-                                        ? 'PELIGRO · Alarma activa'
-                                        : 'Riesgo $risk',
+                                    monitoringUnavailable
+                                        ? 'Monitoreo no disponible'
+                                        : _alarmActive
+                                            ? 'PELIGRO · Alarma activa'
+                                            : 'Riesgo $risk',
                                     style: TextStyle(
                                         color: color,
                                         fontWeight: FontWeight.w900))),
-                            Text('$_perclos%',
-                                style: TextStyle(
-                                    color: color,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w900)),
+                            if (!monitoringUnavailable)
+                              Text('$_perclos%',
+                                  style: TextStyle(
+                                      color: color,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900)),
                           ]),
                           const SizedBox(height: 8),
                           Text(
-                            _hasFace
-                                ? 'Análisis de ojos activo · PERCLOS de los últimos 10 segundos'
-                                : 'Alinea tu rostro con la cámara para iniciar el análisis',
+                            monitoringUnavailable
+                                ? 'El análisis de cámara se detuvo. Reintenta para continuar.'
+                                : _hasFace
+                                    ? 'Análisis de ojos activo · PERCLOS de los últimos 10 segundos'
+                                    : 'Alinea tu rostro con la cámara para iniciar el análisis',
                             style: const TextStyle(
                                 color: AppColors.muted, fontSize: 12),
                           ),
-                          const SizedBox(height: 10),
-                          LinearProgressIndicator(
-                              value: _perclos / 100,
-                              color: color,
-                              backgroundColor: AppColors.surface3),
+                          if (!monitoringUnavailable) ...[
+                            const SizedBox(height: 10),
+                            LinearProgressIndicator(
+                                value: _perclos / 100,
+                                color: color,
+                                backgroundColor: AppColors.surface3),
+                          ],
                         ]),
                   ),
                 ),
