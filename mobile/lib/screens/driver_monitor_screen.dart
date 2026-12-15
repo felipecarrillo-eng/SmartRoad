@@ -218,6 +218,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
   ) {
     Uint8List? bytes;
     var format = InputImageFormat.nv21;
+    var bytesPerRow = image.planes.first.bytesPerRow;
 
     if (Platform.isAndroid && image.planes.length == 3) {
       bytes = yuv420ToNv21(
@@ -228,6 +229,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
         bytesPerPixel:
             image.planes.map((plane) => plane.bytesPerPixel ?? 1).toList(),
       );
+      bytesPerRow = image.width;
     } else if (Platform.isAndroid && image.planes.length == 1) {
       bytes = image.planes.first.bytes;
     } else if (Platform.isIOS &&
@@ -251,7 +253,7 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
         size: Size(image.width.toDouble(), image.height.toDouble()),
         rotation: rotation,
         format: format,
-        bytesPerRow: image.planes.first.bytesPerRow,
+        bytesPerRow: bytesPerRow,
       ),
     );
   }
