@@ -170,14 +170,29 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
       if (!mounted) return;
       _processFaces(faces);
     } catch (error) {
-      debugPrint('Falló el análisis de la cámara: $error');
+      final frameInfo = _cameraFrameInfo(image);
+      debugPrint('Falló el análisis de la cámara: $error; $frameInfo');
       if (mounted) {
-        setState(
-            () => _error = 'Falló el análisis de la cámara. Pulsa Reintentar.');
+        final message = error is PlatformException
+            ? '${error.code}: ${error.message ?? error.details ?? ''}'
+            : error.toString();
+        final summary = message.split('\n').first.trim();
+        final shortMessage =
+            summary.length > 140 ? '${summary.substring(0, 140)}…' : summary;
+        setState(() => _error = 'Falló el análisis: $shortMessage\n$frameInfo');
       }
     } finally {
       _processingFrame = false;
     }
+  }
+
+  String _cameraFrameInfo(CameraImage image) {
+    final planes = image.planes
+        .map((plane) =>
+            '${plane.bytes.length}B/${plane.bytesPerRow}/${plane.bytesPerPixel ?? 1}')
+        .join(', ');
+    return 'Formato ${image.format.group}/${image.format.raw}, '
+        '${image.width}x${image.height}, planos: $planes';
   }
 
   InputImageRotation _imageRotation(CameraController camera) {

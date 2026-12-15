@@ -11,6 +11,7 @@ import Reportes from './pages/Reportes';
 import Conductores from './pages/Conductores';
 import Alertas from './pages/Alertas';
 import AppMovil from './pages/AppMovil';
+import Suscripciones from './pages/Suscripciones';
 import Configuracion from './pages/Configuracion';
 import Usuarios from './pages/Usuarios';
 import ConductorInicio from './pages/ConductorInicio';
@@ -19,6 +20,12 @@ import ConductorMonitoreo from './pages/ConductorMonitoreo';
 function Protected({ children }) {
   const { token } = useApp();
   if (!token) return <Navigate to="/login" replace />;
+  return children;
+}
+
+function AdminOnly({ children }) {
+  const { user } = useApp();
+  if (user?.rol !== 'admin') return <Navigate to="/conductor" replace />;
   return children;
 }
 
@@ -55,6 +62,7 @@ export default function App() {
                 <Route path="conductores" element={<Conductores />} />
                 <Route path="alertas" element={<Alertas />} />
                 <Route path="app-movil" element={<AppMovil />} />
+                <Route path="suscripciones" element={<AdminOnly><Suscripciones /></AdminOnly>} />
                 <Route path="configuracion" element={<Configuracion />} />
                 <Route path="usuarios" element={<Usuarios />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

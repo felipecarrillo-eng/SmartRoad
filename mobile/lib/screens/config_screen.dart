@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/api.dart';
+import '../models.dart';
 import '../theme.dart';
 
 class ConfigScreen extends StatefulWidget {
@@ -42,12 +43,12 @@ class _ConfigScreenState extends State<ConfigScreen> {
       final config = await _api.config();
       if (!mounted) return;
       setState(() {
-        sonora = config['alerta_sonora'] == true || config['alerta_sonora'] == 1;
-        vibracion = config['alerta_vibracion'] == true || config['alerta_vibracion'] == 1;
-        visual = config['alerta_visual'] == true || config['alerta_visual'] == 1;
-        autoSos = config['auto_sos'] == true || config['auto_sos'] == 1;
-        sensibilidad = (config['sensibilidad'] as num?)?.toInt() ?? 70;
-        emergencia = (config['numero_emergencia'] as String?) ?? '123';
+        sonora = jsonBool(config['alerta_sonora']);
+        vibracion = jsonBool(config['alerta_vibracion']);
+        visual = jsonBool(config['alerta_visual']);
+        autoSos = jsonBool(config['auto_sos']);
+        sensibilidad = jsonNum(config['sensibilidad'])?.toInt() ?? 70;
+        emergencia = config['numero_emergencia']?.toString() ?? '123';
         _emergenciaCtrl.text = emergencia;
         _loading = false;
       });
@@ -75,7 +76,8 @@ class _ConfigScreenState extends State<ConfigScreen> {
         'numero_emergencia': emergencia,
       });
       if (!mounted) return;
-      setState(() => _message = 'Configuración guardada y sincronizada con el dispositivo (CU-05)');
+      setState(() => _message =
+          'Configuración guardada y sincronizada con el dispositivo (CU-05)');
     } catch (err) {
       if (!mounted) return;
       setState(() => _message = 'Error al guardar: $err');
@@ -88,19 +90,44 @@ class _ConfigScreenState extends State<ConfigScreen> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.danger))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.danger))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text('Configuración', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                const Text('Configuración',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 4),
-                const Text('Tipo de alerta, sensibilidad y número de emergencia (CU-05)', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                const Text(
+                    'Tipo de alerta, sensibilidad y número de emergencia (CU-05)',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12)),
                 const SizedBox(height: 18),
                 _section('Tipo de alerta al conductor'),
-                _switchTile(Icons.volume_up, 'Alerta sonora', 'Tono agudo (RF2 · RNF6)', sonora, (v) => setState(() => sonora = v)),
-                _switchTile(Icons.vibration, 'Vibración', 'Vibración en el volante', vibracion, (v) => setState(() => vibracion = v)),
-                _switchTile(Icons.lightbulb_outline, 'Alerta visual', 'Luz del semáforo de riesgo (RF8)', visual, (v) => setState(() => visual = v)),
-                _switchTile(Icons.sos, 'SOS automático', 'Emergencia tras no reacción (RF4)', autoSos, (v) => setState(() => autoSos = v)),
+                _switchTile(
+                    Icons.volume_up,
+                    'Alerta sonora',
+                    'Tono agudo (RF2 · RNF6)',
+                    sonora,
+                    (v) => setState(() => sonora = v)),
+                _switchTile(
+                    Icons.vibration,
+                    'Vibración',
+                    'Vibración en el volante',
+                    vibracion,
+                    (v) => setState(() => vibracion = v)),
+                _switchTile(
+                    Icons.lightbulb_outline,
+                    'Alerta visual',
+                    'Luz del semáforo de riesgo (RF8)',
+                    visual,
+                    (v) => setState(() => visual = v)),
+                _switchTile(
+                    Icons.sos,
+                    'SOS automático',
+                    'Emergencia tras no reacción (RF4)',
+                    autoSos,
+                    (v) => setState(() => autoSos = v)),
                 const SizedBox(height: 20),
                 _section('Sensibilidad del sensor'),
                 _card(
@@ -109,9 +136,15 @@ class _ConfigScreenState extends State<ConfigScreen> {
                     children: [
                       Row(
                         children: [
-                          const Text('Sensibilidad', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                          const Text('Sensibilidad',
+                              style: TextStyle(
+                                  color: AppColors.muted, fontSize: 12)),
                           const Spacer(),
-                          Text('$sensibilidad%', style: const TextStyle(color: AppColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
+                          Text('$sensibilidad%',
+                              style: const TextStyle(
+                                  color: AppColors.text,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800)),
                         ],
                       ),
                       Slider(
@@ -120,9 +153,13 @@ class _ConfigScreenState extends State<ConfigScreen> {
                         max: 100,
                         activeColor: AppColors.danger,
                         inactiveColor: AppColors.surface3,
-                        onChanged: (v) => setState(() => sensibilidad = v.round()),
+                        onChanged: (v) =>
+                            setState(() => sensibilidad = v.round()),
                       ),
-                      const Text('Mayor valor = detección más temprana de micro sueños (RF1)', style: TextStyle(color: AppColors.faint, fontSize: 11)),
+                      const Text(
+                          'Mayor valor = detección más temprana de micro sueños (RF1)',
+                          style:
+                              TextStyle(color: AppColors.faint, fontSize: 11)),
                     ],
                   ),
                 ),
@@ -143,7 +180,11 @@ class _ConfigScreenState extends State<ConfigScreen> {
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: _saving
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
                       : const Text('Guardar configuración'),
                 ),
                 if (_message != null) ...[
@@ -156,7 +197,10 @@ class _ConfigScreenState extends State<ConfigScreen> {
                           : AppColors.success.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(_message!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    child: Text(_message!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                 ],
                 const SizedBox(height: 80),
@@ -169,7 +213,11 @@ class _ConfigScreenState extends State<ConfigScreen> {
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(
           title,
-          style: const TextStyle(color: AppColors.faint, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2),
+          style: const TextStyle(
+              color: AppColors.faint,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2),
         ),
       );
 
@@ -183,18 +231,24 @@ class _ConfigScreenState extends State<ConfigScreen> {
         child: child,
       );
 
-  Widget _switchTile(IconData icon, String title, String subtitle, bool value, ValueChanged<bool> onChanged) {
+  Widget _switchTile(IconData icon, String title, String subtitle, bool value,
+      ValueChanged<bool> onChanged) {
     return _card(
       Row(
         children: [
-          Icon(icon, color: value ? AppColors.success : AppColors.faint, size: 22),
+          Icon(icon,
+              color: value ? AppColors.success : AppColors.faint, size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                Text(subtitle, style: const TextStyle(color: AppColors.faint, fontSize: 11)),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700)),
+                Text(subtitle,
+                    style:
+                        const TextStyle(color: AppColors.faint, fontSize: 11)),
               ],
             ),
           ),

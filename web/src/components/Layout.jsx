@@ -15,6 +15,7 @@ const TITLES = {
   '/conductores': ['Conductores', 'Estado de fatiga, jornadas y seguimiento por conductor (RF10)'],
   '/alertas': ['Centro de alertas', 'Alertas críticas activas y gestionadas del sistema'],
   '/app-movil': ['App Móvil', 'Aplicación complementaria para el conductor (Flutter)'],
+  '/suscripciones': ['Planes y Suscripciones', 'Costos simulados para el plan administrativo y conductores adicionales'],
   '/configuracion': ['Configuración', 'Umbrales de riesgo, tipo de alerta y número de emergencia (CU-05)'],
   '/conductor': ['Mi perfil', 'Información personal, vehículo y eventos propios'],
   '/conductor/monitoreo': ['Monitoreo personal', 'Prueba y seguimiento de somnolencia del conductor'],

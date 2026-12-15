@@ -1,10 +1,30 @@
+num? jsonNum(Object? value) {
+  if (value is num) return value;
+  if (value is String) return num.tryParse(value.trim());
+  return null;
+}
+
+bool jsonBool(Object? value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) {
+    final normalized = value.trim().toLowerCase();
+    return normalized == 'true' || normalized == '1';
+  }
+  return false;
+}
+
 class User {
   final int id;
   final String nombre;
   final String email;
   final String rol;
 
-  const User({required this.id, required this.nombre, required this.email, required this.rol});
+  const User(
+      {required this.id,
+      required this.nombre,
+      required this.email,
+      required this.rol});
 
   factory User.fromJson(Map<String, dynamic> json) => User(
         id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
@@ -59,12 +79,13 @@ class DriverProfile {
         placa: json['placa'] as String? ?? '',
         tipoVehiculo: json['tipo_vehiculo'] as String? ?? '',
         tipoSangre: json['tipo_sangre'] as String? ?? '',
-        verificacionEstado: json['verificacion_estado'] as String? ?? 'PENDIENTE',
-        modeloVehiculo: (json['modelo_vehiculo'] as num?)?.toInt(),
-        fatigaActual: (json['fatiga_actual'] as num?)?.toDouble() ?? 0,
+        verificacionEstado:
+            json['verificacion_estado'] as String? ?? 'PENDIENTE',
+        modeloVehiculo: jsonNum(json['modelo_vehiculo'])?.toInt(),
+        fatigaActual: jsonNum(json['fatiga_actual'])?.toDouble() ?? 0,
         riesgo: json['riesgo'] as String? ?? 'BAJO',
-        jornadaHoras: (json['jornada_horas'] as num?)?.toDouble() ?? 0,
-        kilometros: (json['kilometros'] as num?)?.toDouble() ?? 0,
+        jornadaHoras: jsonNum(json['jornada_horas'])?.toDouble() ?? 0,
+        kilometros: jsonNum(json['kilometros'])?.toDouble() ?? 0,
       );
 }
 
@@ -109,10 +130,10 @@ class Vehicle {
         ruta: json['ruta'] as String? ?? '',
         estado: json['estado'] as String? ?? 'DETENIDO',
         riesgo: json['riesgo'] as String? ?? 'BAJO',
-        lat: (json['lat'] as num?)?.toDouble() ?? 0,
-        lng: (json['lng'] as num?)?.toDouble() ?? 0,
-        velocidad: (json['velocidad'] as num?)?.toInt() ?? 0,
-        bateria: (json['bateria'] as num?)?.toDouble() ?? 0,
+        lat: jsonNum(json['lat'])?.toDouble() ?? 0,
+        lng: jsonNum(json['lng'])?.toDouble() ?? 0,
+        velocidad: jsonNum(json['velocidad'])?.toInt() ?? 0,
+        bateria: jsonNum(json['bateria'])?.toDouble() ?? 0,
       );
 
   bool get moving => estado == 'MOVIENDO';
@@ -146,8 +167,9 @@ class Evento {
         vehiculo: json['vehiculo_codigo'] as String? ?? '',
         conductor: json['conductor_nombre'] as String? ?? '',
         descripcion: json['descripcion'] as String? ?? '',
-        timestamp: DateTime.tryParse(json['timestamp'] as String? ?? '') ?? DateTime.now(),
-        respuestaMs: (json['respuesta_ms'] as num?)?.toInt() ?? 0,
+        timestamp: DateTime.tryParse(json['timestamp'] as String? ?? '') ??
+            DateTime.now(),
+        respuestaMs: jsonNum(json['respuesta_ms'])?.toInt() ?? 0,
       );
 }
 
@@ -171,12 +193,12 @@ class AppConfig {
   });
 
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
-        alertaSonora: json['alerta_sonora'] == true || json['alerta_sonora'] == 1,
-        alertaVibracion: json['alerta_vibracion'] == true || json['alerta_vibracion'] == 1,
-        alertaVisual: json['alerta_visual'] == true || json['alerta_visual'] == 1,
+        alertaSonora: jsonBool(json['alerta_sonora']),
+        alertaVibracion: jsonBool(json['alerta_vibracion']),
+        alertaVisual: jsonBool(json['alerta_visual']),
         numeroEmergencia: json['numero_emergencia']?.toString() ?? '123',
-        sensibilidad: (json['sensibilidad'] as num?)?.toInt() ?? 70,
-        umbralAmarillo: (json['umbral_amarillo'] as num?)?.toInt() ?? 50,
-        umbralRojo: (json['umbral_rojo'] as num?)?.toInt() ?? 80,
+        sensibilidad: jsonNum(json['sensibilidad'])?.toInt() ?? 70,
+        umbralAmarillo: jsonNum(json['umbral_amarillo'])?.toInt() ?? 50,
+        umbralRojo: jsonNum(json['umbral_rojo'])?.toInt() ?? 80,
       );
 }

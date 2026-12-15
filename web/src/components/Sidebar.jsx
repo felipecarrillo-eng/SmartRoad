@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard, Radar, History, BarChart3, Users, BellRing, Smartphone, Settings, ShieldAlert
+  LayoutDashboard, Radar, History, BarChart3, Users, BellRing, Smartphone, Settings, ShieldAlert, CreditCard
 } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 
@@ -70,6 +70,21 @@ export default function Sidebar({ open, onClose }) {
               )}
             </NavLink>
           ))}
+          {user?.rol === 'admin' && (
+            <NavLink
+              to="/suscripciones"
+              onClick={onClose}
+              className={({ isActive }) =>
+                `group flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-[13px] font-semibold ${
+                  isActive
+                    ? 'bg-danger/15 text-danger-bright border border-danger/25'
+                    : 'text-muted border border-transparent hover:bg-surface-2 hover:text-text'
+                }`
+              }
+            >
+              <CreditCard size={17} /> Planes y Suscripciones
+            </NavLink>
+          )}
           {user?.rol === 'admin' && (
             <NavLink to="/usuarios" onClick={onClose} className={({ isActive }) =>
               `group flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-[13px] font-semibold ${
