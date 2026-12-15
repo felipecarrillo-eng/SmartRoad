@@ -6,7 +6,7 @@
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
 
     <application
-        android:label="smartroad_sos"
+        android:label="SmartRoad S.O.S"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

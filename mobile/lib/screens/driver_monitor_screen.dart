@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../models.dart';
 import '../services/api.dart';
+import '../services/camera_frame_converter.dart';
 import '../services/drowsiness_classifier.dart';
 import '../theme.dart';
 
@@ -101,6 +102,9 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
     });
     CameraController? controller;
     try {
+      final previousCamera = _camera;
+      _camera = null;
+      await previousCamera?.dispose();
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
         throw StateError('El dispositivo no tiene una cámara disponible.');
@@ -113,14 +117,15 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
         cameraDescription,
         ResolutionPreset.medium,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.yuv420
+            : ImageFormatGroup.bgra8888,
       );
       await controller.initialize();
       if (!mounted) {
         await controller.dispose();
         return;
       }
-      await _camera?.dispose();
       _camera = controller;
       setState(() => _loading = false);
       await _startImageStream(controller);
@@ -147,33 +152,93 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
   }
 
   Future<void> _processCameraImage(CameraImage image) async {
-    if (_processingFrame || image.planes.isEmpty) return;
+    if (_processingFrame || image.planes.isEmpty || _error != null) return;
     _processingFrame = true;
     try {
       final camera = _camera;
       if (camera == null) return;
-      final rotation = InputImageRotationValue.fromRawValue(
-              camera.description.sensorOrientation) ??
-          InputImageRotation.rotation0deg;
-      final input = InputImage.fromBytes(
-        bytes: image.planes.first.bytes,
-        metadata: InputImageMetadata(
-          size: Size(image.width.toDouble(), image.height.toDouble()),
-          rotation: rotation,
-          format: InputImageFormat.nv21,
-          bytesPerRow: image.planes.first.bytesPerRow,
-        ),
-      );
+      final rotation = _imageRotation(camera);
+      final input = _inputImageFromCameraImage(image, rotation);
+      if (input == null) {
+        if (mounted) {
+          setState(() => _error =
+              'La cámara entregó un formato de imagen no compatible. Pulsa Reintentar.');
+        }
+        return;
+      }
       final faces = await _detector.processImage(input);
       if (!mounted) return;
       _processFaces(faces);
     } catch (error) {
+      debugPrint('Falló el análisis de la cámara: $error');
       if (mounted) {
-        setState(() => _error = 'Falló el análisis de la cámara: $error');
+        setState(
+            () => _error = 'Falló el análisis de la cámara. Pulsa Reintentar.');
       }
     } finally {
       _processingFrame = false;
     }
+  }
+
+  InputImageRotation _imageRotation(CameraController camera) {
+    const orientations = {
+      DeviceOrientation.portraitUp: 0,
+      DeviceOrientation.landscapeLeft: 90,
+      DeviceOrientation.portraitDown: 180,
+      DeviceOrientation.landscapeRight: 270,
+    };
+    final deviceRotation = orientations[camera.value.deviceOrientation] ?? 0;
+    final sensorOrientation = camera.description.sensorOrientation;
+    final rotation =
+        camera.description.lensDirection == CameraLensDirection.front
+            ? (sensorOrientation + deviceRotation) % 360
+            : (sensorOrientation - deviceRotation + 360) % 360;
+    return InputImageRotationValue.fromRawValue(rotation) ??
+        InputImageRotation.rotation0deg;
+  }
+
+  InputImage? _inputImageFromCameraImage(
+    CameraImage image,
+    InputImageRotation rotation,
+  ) {
+    Uint8List? bytes;
+    var format = InputImageFormat.nv21;
+
+    if (Platform.isAndroid && image.planes.length == 3) {
+      bytes = yuv420ToNv21(
+        width: image.width,
+        height: image.height,
+        planes: image.planes.map((plane) => plane.bytes).toList(),
+        bytesPerRow: image.planes.map((plane) => plane.bytesPerRow).toList(),
+        bytesPerPixel:
+            image.planes.map((plane) => plane.bytesPerPixel ?? 1).toList(),
+      );
+    } else if (Platform.isAndroid && image.planes.length == 1) {
+      bytes = image.planes.first.bytes;
+    } else if (Platform.isIOS &&
+        image.format.group == ImageFormatGroup.bgra8888 &&
+        image.planes.length == 1) {
+      bytes = image.planes.first.bytes;
+      format = InputImageFormat.bgra8888;
+    }
+
+    if (bytes == null ||
+        image.width <= 0 ||
+        image.height <= 0 ||
+        (Platform.isAndroid &&
+            bytes.length < image.width * image.height * 3 ~/ 2)) {
+      return null;
+    }
+
+    return InputImage.fromBytes(
+      bytes: bytes,
+      metadata: InputImageMetadata(
+        size: Size(image.width.toDouble(), image.height.toDouble()),
+        rotation: rotation,
+        format: format,
+        bytesPerRow: image.planes.first.bytesPerRow,
+      ),
+    );
   }
 
   void _processFaces(List<Face> faces) {
@@ -213,9 +278,8 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
     final sampleWindow = _samples.length < 2
         ? Duration.zero
         : now.difference(_samples.first.time);
-    final eyesClosed = _closedSince == null
-        ? Duration.zero
-        : now.difference(_closedSince!);
+    final eyesClosed =
+        _closedSince == null ? Duration.zero : now.difference(_closedSince!);
     final nextLevel = DrowsinessClassifier.classify(
       perclos: perclos,
       eyesClosed: eyesClosed,
@@ -282,9 +346,8 @@ class _DriverMonitorScreenState extends State<DriverMonitorScreen>
 
   Future<void> _syncNativeAlarm({bool forceStop = false}) async {
     if (!Platform.isAndroid) return;
-    final method = !forceStop && _alarmActive && _soundEnabled
-        ? 'start'
-        : 'stop';
+    final method =
+        !forceStop && _alarmActive && _soundEnabled ? 'start' : 'stop';
     try {
       await _alarmChannel.invokeMethod<void>(method);
       if (mounted && _alarmError != null) {
